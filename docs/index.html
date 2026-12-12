@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Markets</title>
+<meta name="theme-color" content="#04140d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Markets">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef5f1);--mute:light-dark(#5b625e,#9db0a6);--line:light-dark(#e6e9e7,#16301f);--band:light-dark(#00a86b,#00a86b);--up:light-dark(#007a4d,#3fd99a);--dn:light-dark(#c2183c,#ff8aa5);--grp:light-dark(#ffd6e0,#2a1520)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+header{background:var(--band);color:#04140d;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;align-items:end;gap:12px}
+header>div{flex:1}
+h1{font-size:34px;line-height:1.05;font-weight:800;margin:0}
+header p{margin:4px 0 0;font-size:13px;font-weight:600}
+button{font:inherit;font-weight:600;min-height:44px;min-width:44px;padding:0 14px;border-radius:22px;border:2px solid #04140d;background:#04140d;color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd6e0;outline-offset:2px}
+button[disabled]{opacity:.6}
+main{max-width:720px;margin:0 auto;padding:0 0 calc(env(safe-area-inset-bottom) + 24px)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 5px;text-align:right;white-space:nowrap}
+td:nth-child(n+3){font-size:14px;letter-spacing:-.02em}
+thead th:last-child{white-space:normal}
+th:first-child,td:first-child{text-align:left;padding-left:16px;white-space:normal}
+th:last-child,td:last-child{padding-right:16px}
+thead th{position:sticky;top:0;background:var(--bg);font-size:13px;font-weight:600;color:var(--mute);border-bottom:2px solid var(--ink)}
+td{border-bottom:1px solid var(--line)}
+td.n{font-weight:600}
+td.l{font-weight:800}
+tr.g td{background:var(--grp);font-weight:800;font-size:13px;padding-top:6px;padding-bottom:6px;border:0}
+.up{color:var(--up)}.dn{color:var(--dn)}.na{color:var(--mute)}
+.foot{padding:14px 16px;color:var(--mute);font-size:13px}
+.foot b{color:var(--ink)}
+.err{margin:12px 16px;padding:12px;border:2px solid var(--dn);border-radius:8px;font-size:14px}
+@media(max-width:400px){body{font-size:14px}th,td{padding-inline:3px}td:nth-child(n+3){font-size:13px}th:first-child,td:first-child{padding-left:12px}th:last-child,td:last-child{padding-right:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Markets</h1><p id="asof">Loading…</p></div>
+  <button id="ref" type="button" aria-label="Refresh">Refresh</button>
+</header>
+<main>
+  <div id="msg"></div>
+  <table>
+    <thead><tr><th>Market</th><th>Level</th><th>1D</th><th>1W</th><th id="fh">Since FOMC</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+  <div class="foot">Yields: level in %, changes in basis points. Everything else: changes in %. 1W compares with the last close a week earlier. Since FOMC compares with the close before the decision day of <b id="fd">the last meeting</b>.</div>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtLevel = (v, d) => v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const fmtChg = (v, kind) => {
+  if (v == null) return '<td class="na">–</td>';
+  const cls = Math.abs(v) < (kind === 'yield' ? 0.05 : 0.005) ? '' : v > 0 ? 'up' : 'dn';
+  const s = kind === 'yield' ? v.toFixed(1) : v.toFixed(2) + '%';
+  return `<td class="${cls}">${v > 0 ? '+' : v < 0 ? '−' : ''}${esc(s.replace('-', ''))}</td>`;
+};
+const day = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+
+function render(d) {
+  let g = '', html = '';
+  for (const r of d.rows) {
+    if (r.group !== g) { g = r.group; html += `<tr class="g"><td colspan="5">${esc(g)}${g === 'Rates' ? ' · bp' : ''}</td></tr>`; }
+    html += r.last == null
+      ? `<tr><td class="n">${esc(r.name)}</td><td class="na" colspan="4">unavailable</td></tr>`
+      : `<tr><td class="n">${esc(r.name)}</td><td class="l">${esc(fmtLevel(r.last, r.dec))}</td>${fmtChg(r.d1, r.kind)}${fmtChg(r.w1, r.kind)}${fmtChg(r.fomc, r.kind)}</tr>`;
+  }
+  $('tb').innerHTML = html;
+  const t = new Date(d.updated);
+  $('asof').textContent = 'Updated ' + t.toLocaleString(undefined, {weekday: 'short', hour: 'numeric', minute: '2-digit'});
+  $('fh').textContent = 'Since ' + day(d.fomc);
+  $('fd').textContent = day(d.fomc);
+}
+
+async function load() {
+  $('ref').disabled = true;
+  try {
+    const r = await fetch('data.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    render(d);
+    $('msg').innerHTML = '';
+    try { localStorage.setItem('last', JSON.stringify(d)); } catch (e) {}
+  } catch (e) {
+    $('msg').innerHTML = `<div class="err">Couldn't load new prices (${esc(e.message)}). Showing the last ones saved.</div>`;
+  } finally {
+    $('ref').disabled = false;
+  }
+}
+
+try { const c = JSON.parse(localStorage.getItem('last')); if (c) render(c); } catch (e) {}
+$('ref').addEventListener('click', load);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+setInterval(() => { if (!document.hidden) load(); }, 120000);
+load();
+}
+</script>
+</body>
+</html>
