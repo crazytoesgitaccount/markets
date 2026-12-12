@@ -23,6 +23,10 @@ FOMC = [
     "2025-07-30", "2025-09-17", "2025-10-29", "2025-12-10",
     "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17",
     "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
+    # 2027 per the Fed's revised calendar of Nov 12, 2026 (from search results; check against
+    # the Fed page). Oct 26-27 is strategy-only with no policy decision, so it is left out.
+    "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09",
+    "2027-07-28", "2027-09-15", "2027-11-17",
 ]
 
 # (group, label, kind, decimals, [(source, symbol), ...])
@@ -118,6 +122,8 @@ def change(kind, now, then):
 def main():
     today = dt.date.today()
     fomc = max(d for d in map(dt.date.fromisoformat, FOMC) if d <= today)
+    if fomc == max(map(dt.date.fromisoformat, FOMC)):
+        print("::warning::No future FOMC dates left in fetch.py; add the next year's schedule.")
     rows, errors = [], []
     for group, label, kind, dec, sources in INSTRUMENTS:
         hist, used = None, None
