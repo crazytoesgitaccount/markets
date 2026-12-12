@@ -20,7 +20,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 header{background:var(--band);color:#04140d;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;align-items:end;gap:12px}
 header>div{flex:1}
-h1{font-size:34px;line-height:1.05;font-weight:800;margin:0}
+h1{font-size:clamp(26px,8vw,34px);line-height:1.05;font-weight:800;margin:0}
 header p{margin:4px 0 0;font-size:13px;font-weight:600}
 button{font:inherit;font-weight:600;min-height:44px;min-width:44px;padding:0 14px;border-radius:22px;border:2px solid #04140d;background:#04140d;color:#fff;cursor:pointer}
 button:focus-visible{outline:3px solid #ffd6e0;outline-offset:2px}
@@ -42,70 +42,105 @@ tr.g td{background:var(--grp);font-weight:800;font-size:13px;padding-top:6px;pad
 .foot b{color:var(--ink)}
 .err{margin:12px 16px;padding:12px;border:2px solid var(--dn);border-radius:8px;font-size:14px}
 @media(max-width:400px){body{font-size:14px}th,td{padding-inline:3px}td:nth-child(n+3){font-size:13px}th:first-child,td:first-child{padding-left:12px}th:last-child,td:last-child{padding-right:12px}}
+.tabs{display:flex;gap:6px;padding:0 16px 14px;background:var(--band)}
+.tabs a{flex:1;text-align:center;min-height:40px;line-height:40px;border-radius:20px;font-weight:700;font-size:14px;color:#04140d;text-decoration:none;border:2px solid #04140d}
+.tabs a[aria-current=page]{background:#04140d;color:#fff}
+.tabs a:focus-visible{outline:3px solid #ffd6e0;outline-offset:2px}
+.dt{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>Markets</h1><p id="asof">Loading…</p></div>
+  <div><h1 id="title">Markets</h1><p id="asof">Loading…</p></div>
   <button id="ref" type="button" aria-label="Refresh">Refresh</button>
 </header>
+<nav class="tabs" aria-label="Views">
+  <a href="#markets" id="t-markets">Markets</a>
+  <a href="#money" id="t-money">Money markets</a>
+</nav>
 <main>
   <div id="msg"></div>
   <table>
-    <thead><tr><th>Market</th><th>Level</th><th>1D</th><th>1W</th><th id="fh">Since FOMC</th></tr></thead>
+    <thead><tr><th id="c1">Market</th><th>Level</th><th>1D</th><th>1W</th><th id="fh">Since FOMC</th></tr></thead>
     <tbody id="tb"></tbody>
   </table>
-  <div class="foot">Yields: level in %, changes in basis points. Everything else: changes in %. 1W compares with the last close a week earlier. Since FOMC compares with the close before the decision day of <b id="fd">the last meeting</b>.</div>
+  <div class="foot" id="foot-markets">Yields: level in %, changes in basis points. Everything else: changes in %. 1W compares with the last close a week earlier. Since FOMC compares with the close before the decision day of <b class="fd">the last meeting</b>.</div>
+  <div class="foot" id="foot-money" hidden>The date under each name is the value date of the latest figure. NY Fed reference rates are published the next business morning; T-bills (Treasury par yields) each evening; repo results after each operation. Rates and bills: level in %, changes in basis points. Standing repo and reverse repo: daily amount accepted in $bn, with the two standing repo operations added together. Swap lines: US dollars outstanding in $m, from settlement to maturity. Since FOMC compares with the value before the <b class="fd">last decision</b>; for SOFR, TGCR and EFFR, with the decision day's own fixing, which was set before the announcement.</div>
 </main>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtLevel = (v, d) => v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
-const fmtChg = (v, kind) => {
-  if (v == null) return '<td class="na">–</td>';
-  const cls = Math.abs(v) < (kind === 'yield' ? 0.05 : 0.005) ? '' : v > 0 ? 'up' : 'dn';
-  const s = kind === 'yield' ? v.toFixed(1) : v.toFixed(2) + '%';
-  return `<td class="${cls}">${v > 0 ? '+' : v < 0 ? '−' : ''}${esc(s.replace('-', ''))}</td>`;
+const VIEWS = {
+  markets: {file: 'data.json', title: 'Markets', col: 'Market', units: {Rates: 'bp'}},
+  money: {file: 'mm.json', title: 'Money markets', col: 'Rate or facility', dates: true,
+          units: {'Overnight rates': '%, chg bp', 'T-bills': '%, chg bp', 'Fed facilities': '$bn', 'Swap lines outstanding': '$m'}},
 };
+const num = (v, d) => v.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
 const day = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+const fmtChg = (v, r) => {
+  if (v == null) return '<td class="na">–</td>';
+  const amt = r.kind === 'amount', tiny = r.kind === 'yield' ? 0.05 : amt ? 0.5 / 10 ** r.dec : 0.005;
+  const cls = Math.abs(v) < tiny ? '' : v > 0 ? 'up' : 'dn';
+  const a = Math.abs(v), s = r.kind === 'yield' ? a.toFixed(1) : amt ? num(a, r.dec) : a.toFixed(2) + '%';
+  return `<td class="${cls}">${cls === 'up' ? '+' : cls === 'dn' ? '−' : ''}${esc(s)}</td>`;
+};
+let view = 'markets';
 
 function render(d) {
+  const V = VIEWS[view];
   let g = '', html = '';
   for (const r of d.rows) {
-    if (r.group !== g) { g = r.group; html += `<tr class="g"><td colspan="5">${esc(g)}${g === 'Rates' ? ' · bp' : ''}</td></tr>`; }
+    if (r.group !== g) { g = r.group; const u = V.units[g]; html += `<tr class="g"><td colspan="5">${esc(g)}${u ? ' · ' + esc(u) : ''}</td></tr>`; }
+    const name = esc(r.name) + (V.dates && r.date ? `<span class="dt">${esc(day(r.date))}</span>` : '');
     html += r.last == null
-      ? `<tr><td class="n">${esc(r.name)}</td><td class="na" colspan="4">unavailable</td></tr>`
-      : `<tr><td class="n">${esc(r.name)}</td><td class="l">${esc(fmtLevel(r.last, r.dec))}</td>${fmtChg(r.d1, r.kind)}${fmtChg(r.w1, r.kind)}${fmtChg(r.fomc, r.kind)}</tr>`;
+      ? `<tr><td class="n">${name}</td><td class="na" colspan="4">unavailable</td></tr>`
+      : `<tr><td class="n">${name}</td><td class="l">${esc(num(r.last, r.dec))}</td>${fmtChg(r.d1, r)}${fmtChg(r.w1, r)}${fmtChg(r.fomc, r)}</tr>`;
   }
   $('tb').innerHTML = html;
-  const t = new Date(d.updated);
-  $('asof').textContent = 'Updated ' + t.toLocaleString(undefined, {weekday: 'short', hour: 'numeric', minute: '2-digit'});
+  $('asof').textContent = 'Updated ' + new Date(d.updated).toLocaleString(undefined, {weekday: 'short', hour: 'numeric', minute: '2-digit'});
   $('fh').textContent = 'Since ' + day(d.fomc);
-  $('fd').textContent = day(d.fomc);
+  for (const b of document.querySelectorAll('.fd')) b.textContent = day(d.fomc);
 }
 
 async function load() {
+  const v = view;
   $('ref').disabled = true;
   try {
-    const r = await fetch('data.json?t=' + Date.now(), {cache: 'no-store'});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const r = await fetch(VIEWS[v].file + '?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status === 404 ? 'no data yet' : 'HTTP ' + r.status);
     const d = await r.json();
+    if (v !== view) return;
     render(d);
     $('msg').innerHTML = '';
-    try { localStorage.setItem('last', JSON.stringify(d)); } catch (e) {}
+    try { localStorage.setItem('last-' + v, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
-    $('msg').innerHTML = `<div class="err">Couldn't load new prices (${esc(e.message)}). Showing the last ones saved.</div>`;
+    if (v === view) $('msg').innerHTML = `<div class="err">Couldn't load new figures (${esc(e.message)}). Showing the last ones saved.</div>`;
   } finally {
     $('ref').disabled = false;
   }
 }
 
-try { const c = JSON.parse(localStorage.getItem('last')); if (c) render(c); } catch (e) {}
+function show() {
+  view = location.hash === '#money' ? 'money' : 'markets';
+  const V = VIEWS[view];
+  for (const k in VIEWS) {
+    $('t-' + k).setAttribute('aria-current', k === view ? 'page' : 'false');
+    $('foot-' + k).hidden = k !== view;
+  }
+  $('title').textContent = V.title;
+  $('c1').textContent = V.col;
+  $('tb').innerHTML = ''; $('msg').innerHTML = ''; $('asof').textContent = 'Loading…';
+  try { const c = JSON.parse(localStorage.getItem('last-' + view) || (view === 'markets' && localStorage.getItem('last'))); if (c) render(c); } catch (e) {}
+  load();
+}
+
 $('ref').addEventListener('click', load);
+addEventListener('hashchange', show);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 setInterval(() => { if (!document.hidden) load(); }, 120000);
-load();
+show();
 }
 </script>
 </body>

@@ -1,0 +1,194 @@
+"""Money-market data for the second tab: writes docs/mm.json.
+
+Sources (official, no key needed):
+  * NY Fed Markets API: SOFR, TGCR, EFFR, standing repo (SRF) and overnight reverse repo
+    (ON RRP) operation results, and central bank liquidity swap operations.
+  * US Treasury daily par yield curve: 1M, 3M, 6M bills (FRED as a fallback).
+
+Rates change in basis points; facility and swap-line usage change in dollars.
+Each row carries its own value date, since sources publish at different times.
+"""
+import csv
+import datetime as dt
+import io
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import requests
+
+from fetch import FOMC, UA, close_before, close_on_or_before
+
+NYFED = "https://markets.newyorkfed.org/api"
+TODAY = dt.date.today()
+START = TODAY - dt.timedelta(days=200)
+SWAP_NAMES = {  # standing swap lines first, in this order
+    "European Central Bank": "ECB",
+    "Bank of Japan": "BoJ",
+    "Bank of England": "BoE",
+    "Swiss National Bank": "SNB",
+    "Bank of Canada": "BoC",
+}
+
+
+def get(url, **params):
+    r = requests.get(url, params=params, headers=UA, timeout=30)
+    r.raise_for_status()
+    return r
+
+
+def day(s):
+    return dt.date.fromisoformat(s[:10])
+
+
+# ---------- reference rates ----------
+def nyfed_rate(path):
+    js = get(f"{NYFED}/rates/{path}/search.json",
+             startDate=START.isoformat(), endDate=TODAY.isoformat()).json()
+    return sorted((day(r["effectiveDate"]), float(r["percentRate"])) for r in js["refRates"])
+
+
+# ---------- T-bills ----------
+def treasury_bills():
+    """{'1M': [(date, yield)], '3M': [...], '6M': [...]} from Treasury's par yield curve CSV."""
+    want = {"1M": ("1 mo",), "3M": ("3 mo",), "6M": ("6 mo",)}
+    out = defaultdict(dict)
+    for year in sorted({START.year, TODAY.year}):
+        text = get("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+                   f"daily-treasury-rates.csv/{year}/all",
+                   type="daily_treasury_yield_curve", field_tdr_date_value=year,
+                   page="", _format="csv").text
+        for row in csv.DictReader(io.StringIO(text.lstrip("﻿"))):
+            cols = {k.strip().lower(): v for k, v in row.items() if k}
+            d = dt.datetime.strptime(cols["date"], "%m/%d/%Y").date()
+            for key, names in want.items():
+                v = next((cols[n] for n in names if cols.get(n)), None)
+                if v not in (None, "", "N/A"):
+                    out[key][d] = float(v)
+    if not all(out[k] for k in want):
+        raise ValueError(f"missing columns: {[k for k in want if not out[k]]}")
+    return {k: sorted(v.items()) for k, v in out.items()}
+
+
+def fred_bills():
+    out = {}
+    for key, sid in (("1M", "DGS1MO"), ("3M", "DGS3MO"), ("6M", "DGS6MO")):
+        text = get("https://fred.stlouisfed.org/graph/fredgraph.csv", id=sid,
+                   cosd=START.isoformat()).text
+        rows = list(csv.reader(io.StringIO(text)))[1:]
+        out[key] = [(day(d), float(v)) for d, v in rows if v not in (".", "")]
+    return out
+
+
+# ---------- repo / reverse repo ----------
+def nyfed_ops(kind):
+    """Daily total accepted ($bn) for 'repo' (standing repo) or 'reverserepo' (ON RRP).
+    SRF runs a morning and an afternoon operation, so amounts are summed per day."""
+    js = get(f"{NYFED}/rp/{kind}/all/results/search.json",
+             startDate=START.isoformat(), endDate=TODAY.isoformat()).json()
+    total = defaultdict(float)
+    body = next(v for v in js.values() if isinstance(v, dict) and "operations" in v)
+    for op in body["operations"]:
+        if op.get("totalAmtAccepted") is None:  # announced but not yet run
+            continue
+        total[day(op["operationDate"])] += float(op["totalAmtAccepted"]) / 1e9
+    return sorted(total.items())
+
+
+# ---------- swap lines ----------
+def swap_outstanding():
+    """Outstanding US-dollar swap-line usage by counterparty ($m), per business day.
+    An operation counts from its settlement date until the day before maturity."""
+    js = get(f"{NYFED}/fxs/usdollar/search.json",
+             startDate=(START - dt.timedelta(days=100)).isoformat(),
+             endDate=TODAY.isoformat(), dateType="trade").json()
+    ops = js["fxSwaps"]["operations"]
+    names = list(SWAP_NAMES.values())
+    for op in ops:
+        n = SWAP_NAMES.get(op["counterparty"], op["counterparty"])
+        if n not in names:
+            names.append(n)
+    days, d = [], START
+    while d <= TODAY:
+        if d.weekday() < 5:
+            days.append(d)
+        d += dt.timedelta(days=1)
+    series = {n: [] for n in names}
+    for d in days:
+        live = defaultdict(float)
+        for op in ops:
+            if day(op["settlementDate"]) <= d < day(op["maturityDate"]):
+                live[SWAP_NAMES.get(op["counterparty"], op["counterparty"])] += float(op["amount"]) / 1e6
+        for n in names:
+            series[n].append((d, live[n]))
+    return series
+
+
+# ---------- assemble ----------
+def chg(kind, now, then):
+    if now is None or then is None:
+        return None
+    return (now - then) * 100 if kind == "yield" else now - then
+
+
+def row(group, name, kind, dec, hist, fomc, fomc_same_day=False):
+    r = {"group": group, "name": name, "kind": kind, "dec": dec}
+    if not hist:
+        return r
+    last_day, last = hist[-1]
+    # Overnight rates for the decision day were set before the 2pm announcement,
+    # so for them the baseline is the decision day's own fixing.
+    base = (close_on_or_before(hist, fomc) if fomc_same_day else close_before(hist, fomc))
+    r.update(last=last, date=last_day.isoformat(),
+             d1=chg(kind, last, hist[-2][1]) if len(hist) > 1 else None,
+             w1=chg(kind, last, close_on_or_before(hist, last_day - dt.timedelta(days=7))),
+             fomc=chg(kind, last, base))
+    return r
+
+
+def main():
+    fomc = max(d for d in map(dt.date.fromisoformat, FOMC) if d <= TODAY)
+    rows, errors = [], []
+
+    def attempt(label, fn, *a):
+        try:
+            return fn(*a)
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{label}: {e}")
+            print(f"  {label} failed: {e}", file=sys.stderr)
+            return None
+
+    g = "Overnight rates"
+    for name, path in (("SOFR", "secured/sofr"), ("TGCR", "secured/tgcr"), ("EFFR", "unsecured/effr")):
+        rows.append(row(g, name, "yield", 2, attempt(name, nyfed_rate, path), fomc, True))
+
+    bills = attempt("T-bills (Treasury)", treasury_bills) or attempt("T-bills (FRED)", fred_bills) or {}
+    for k in ("1M", "3M", "6M"):
+        rows.append(row("T-bills", f"{k} bill", "yield", 2, bills.get(k), fomc))
+
+    g = "Fed facilities"
+    rows.append(row(g, "Standing repo", "amount", 1, attempt("Standing repo", nyfed_ops, "repo"), fomc))
+    rows.append(row(g, "Reverse repo", "amount", 1, attempt("ON RRP", nyfed_ops, "reverserepo"), fomc))
+
+    swaps = attempt("Swap lines", swap_outstanding)
+    g = "Swap lines outstanding"
+    if swaps:
+        total = [(d, sum(v[i][1] for v in swaps.values())) for i, (d, _) in enumerate(next(iter(swaps.values())))]
+        for n, hist in swaps.items():
+            rows.append(row(g, n, "amount", 0, hist, fomc))
+        rows.append(row(g, "Total", "amount", 0, total, fomc))
+    else:
+        rows += [row(g, n, "amount", 0, None, fomc) for n in SWAP_NAMES.values()]
+
+    for r in rows:
+        print(f"{r['name']:16} {r.get('date', 'FAILED')} {r.get('last')}")
+    out = {"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+           "fomc": fomc.isoformat(), "rows": rows, "errors": errors}
+    Path(__file__).with_name("docs").joinpath("mm.json").write_text(json.dumps(out, indent=1))
+    if all("last" not in r for r in rows):
+        sys.exit("every source failed")
+
+
+if __name__ == "__main__":
+    main()
