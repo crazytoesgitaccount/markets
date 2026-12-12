@@ -90,6 +90,15 @@ def cnbc(symbol):
     return sorted(rows.items())
 
 
+def weekdays_only(hist):
+    """Move weekend prints onto the Friday before, so 1D on a weekend shows
+    Friday's move rather than ~0 against a duplicate Saturday quote."""
+    rows = {}
+    for d, c in hist:  # later rows win
+        rows[d - dt.timedelta(days=max(0, d.weekday() - 4))] = c
+    return sorted(rows.items())
+
+
 def close_on_or_before(hist, day):
     vals = [c for d, c in hist if d <= day]
     return vals[-1] if vals else None
@@ -115,6 +124,8 @@ def main():
         for src, sym in sources:
             try:
                 h = (yahoo if src == "yahoo" else cnbc)(sym)
+                if label != "Bitcoin":
+                    h = weekdays_only(h)
                 if len(h) >= 2:
                     hist, used = h, f"{src}:{sym}"
                     break
