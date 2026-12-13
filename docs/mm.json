@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T00:01:09+00:00",
+ "updated": "2026-12-13T00:04:12+00:00",
  "fomc": "2026-12-09",
  "rows": [
   {
@@ -72,13 +72,23 @@
    "group": "Fed facilities",
    "name": "Standing repo",
    "kind": "amount",
-   "dec": 1
+   "dec": 1,
+   "last": 0.001,
+   "date": "2026-12-11",
+   "d1": -0.002,
+   "w1": 0.0,
+   "fomc": -0.105
   },
   {
    "group": "Fed facilities",
    "name": "Reverse repo",
    "kind": "amount",
-   "dec": 1
+   "dec": 1,
+   "last": 0.376,
+   "date": "2026-12-11",
+   "d1": -2.269,
+   "w1": -0.128,
+   "fomc": -0.10499999999999998
   },
   {
    "group": "Swap lines outstanding",
@@ -147,8 +157,5 @@
    "fomc": -7.0
   }
  ],
- "errors": [
-  "Standing repo: 400 Client Error: Bad Request for url: https://markets.newyorkfed.org/api/rp/repo/all/results/search.json?startDate=2026-05-27&endDate=2026-12-13",
-  "ON RRP: 400 Client Error: Bad Request for url: https://markets.newyorkfed.org/api/rp/reverserepo/all/results/search.json?startDate=2026-05-27&endDate=2026-12-13"
- ]
+ "errors": []
 }
