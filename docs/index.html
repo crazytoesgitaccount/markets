@@ -65,6 +65,7 @@ tr.g td{background:var(--grp);font-weight:800;font-size:13px;padding-top:6px;pad
     <thead><tr><th id="c1">Market</th><th>Level</th><th>1D</th><th>1W</th><th id="fh">Since FOMC</th></tr></thead>
     <tbody id="tb"></tbody>
   </table>
+  <div class="foot" id="note" hidden></div>
   <div class="foot" id="foot-markets">Yields: level in %, changes in basis points. Everything else: changes in %. 1W compares with the last close a week earlier. Since FOMC compares with the close before the decision day of <b class="fd">the last meeting</b>.</div>
   <div class="foot" id="foot-money" hidden>The date under each name is the value date of the latest figure. NY Fed reference rates are published the next business morning; T-bills (Treasury par yields) each evening; repo results after each operation. Rates and bills: level in %, changes in basis points. Spreads to IORB (interest on reserve balances), for each rate's fixing and its 25th and 75th percentiles, are in basis points, level and changes; IORB comes from FRED. Standing repo and reverse repo: daily amount accepted in $bn, with the two standing repo operations added together. Swap lines: US dollars outstanding in $m, from settlement to maturity. Since FOMC compares with the value before the <b class="fd">last decision</b>; for SOFR, TGCR, EFFR and their spreads, with the decision day's own fixing, which was set before the announcement.</div>
 </main>
@@ -99,6 +100,8 @@ function render(d) {
       : `<tr><td class="n">${name}</td><td class="l">${esc(num(r.last, r.dec).replace("-", "−"))}</td>${fmtChg(r.d1, r)}${fmtChg(r.w1, r)}${fmtChg(r.fomc, r)}</tr>`;
   }
   $('tb').innerHTML = html;
+  $('note').textContent = d.note || '';
+  $('note').hidden = !d.note;
   $('asof').textContent = 'Updated ' + new Date(d.updated).toLocaleString(undefined, {weekday: 'short', hour: 'numeric', minute: '2-digit'});
   $('fh').textContent = 'Since ' + day(d.fomc);
   for (const b of document.querySelectorAll('.fd')) b.textContent = day(d.fomc);

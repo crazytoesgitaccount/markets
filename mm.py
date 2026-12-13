@@ -59,7 +59,8 @@ def nyfed_rate(path):
     num = lambda v: None if v in (None, "") else float(v)  # noqa: E731
     return sorted((day(r["effectiveDate"]), {"rate": float(r["percentRate"]),
                                              "p25": num(r.get("percentPercentile25")),
-                                             "p75": num(r.get("percentPercentile75"))})
+                                             "p75": num(r.get("percentPercentile75")),
+                                             "top": num(r.get("targetRateTo"))})
                   for r in js["refRates"])
 
 
@@ -94,27 +95,36 @@ def fed_iorb_page():
     return sorted(out)
 
 
-def iorb_series():
-    """IORB by date. FRED first (with retries), then the Fed's own page; whatever works is
-    saved, so a failed fetch falls back to the saved history carried forward."""
+def iorb_series(effr, errors):
+    """(IORB by date, note). Tries FRED, then the Fed's IORB page; whatever works is saved.
+    If both fail: the saved history, carried forward (IORB only moves at FOMC meetings);
+    with nothing saved: the top of the fed funds target range (from the NY Fed's EFFR data)
+    less 10bp, which is how the Fed has set IORB since Dec 2024."""
     errs = []
     for label, fn in (("FRED", lambda: fred_series("IORB")), ("Fed page", fed_iorb_page)):
         for _ in range(2 if label == "FRED" else 1):
             try:
                 hist = fn()
-                if hist:
-                    try:
-                        cached = {d.isoformat(): v for d, v in load_iorb_cache()}
-                    except Exception:  # noqa: BLE001
-                        cached = {}
-                    cached.update({d.isoformat(): v for d, v in hist})
-                    IORB_CACHE.write_text(json.dumps(dict(sorted(cached.items()))))
-                    return sorted((day(k), v) for k, v in cached.items())
+                try:
+                    cached = {d.isoformat(): v for d, v in load_iorb_cache()}
+                except Exception:  # noqa: BLE001
+                    cached = {}
+                cached.update({d.isoformat(): v for d, v in hist})
+                IORB_CACHE.write_text(json.dumps(dict(sorted(cached.items()))))
+                return sorted((day(k), v) for k, v in cached.items()), None
             except Exception as e:  # noqa: BLE001
-                errs.append(f"{label}: {e}")
-    hist = load_iorb_cache()
-    print("  IORB: live sources failed, using saved history: " + " | ".join(errs), file=sys.stderr)
-    return hist
+                errs.append(f"IORB {label}: {e}")
+    errors += errs
+    print("  " + "\n  ".join(errs), file=sys.stderr)
+    try:
+        return load_iorb_cache(), None
+    except Exception:  # noqa: BLE001
+        pass
+    derived = [(d, round(r["top"] - 0.10, 2)) for d, r in (effr or []) if r.get("top") is not None]
+    if not derived:
+        raise ValueError("no IORB source worked and EFFR has no target range")
+    return derived, ("IORB is shown as the top of the fed funds target range less 10bp, "
+                     "because the direct IORB sources could not be reached.")
 
 
 def load_iorb_cache():
@@ -263,7 +273,12 @@ def main():
     for name, hist in rates.items():
         rows.append(row("Overnight rates", name, "yield", 2,
                         hist and [(d, r["rate"]) for d, r in hist], fomc, True))
-    iorb = attempt("IORB", iorb_series)
+    iorb_note = None
+    try:
+        iorb, iorb_note = iorb_series(rates.get("EFFR"), errors)
+    except Exception as e:  # noqa: BLE001
+        iorb = None
+        errors.append(f"IORB: {e}")
     for g, field in (("Spread to IORB", "rate"), ("25th percentile less IORB", "p25"),
                      ("75th percentile less IORB", "p75")):
         for name, hist in rates.items():
@@ -291,7 +306,8 @@ def main():
     for r in rows:
         print(f"{r['name']:16} {r.get('date', 'FAILED')} {r.get('last')}")
     out = {"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-           "fomc": fomc.isoformat(), "rows": rows, "errors": errors}
+           "fomc": fomc.isoformat(), "rows": rows, "errors": errors,
+           "note": iorb_note}
     Path(__file__).with_name("docs").joinpath("mm.json").write_text(json.dumps(out, indent=1))
     if all("last" not in r for r in rows):
         sys.exit("every source failed")
