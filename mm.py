@@ -74,46 +74,56 @@ def fred_series(sid):
 IORB_CACHE = Path(__file__).with_name("docs").joinpath("iorb.json")
 
 
-def fed_iorb_page():
-    """IORB change history from the Fed Board's IORB page: [(effective date, rate)]."""
-    import re
-    html = get("https://www.federalreserve.gov/monetarypolicy/reserve-balances.htm").text
-    out = []
-    for tr in re.findall(r"<tr.*?</tr>", html, flags=re.S | re.I):
-        text = re.sub(r"<[^>]+>", " ", tr).replace("Sept.", "Sep.")
-        m = re.search(r"([A-Z][a-z]+\.? \d{1,2}, \d{4}).*?(\d{1,2}\.\d{2})", text, flags=re.S)
-        if m:
-            for fmt in ("%B %d, %Y", "%b. %d, %Y", "%b %d, %Y"):
-                try:
-                    out.append((dt.datetime.strptime(m.group(1), fmt).date(), float(m.group(2))))
-                    break
-                except ValueError:
-                    pass
-    out = [(d, v) for d, v in out if d >= dt.date(2021, 7, 29) and 0 <= v < 15]  # IORB began Jul 2021
-    if not out:
-        raise ValueError("no IORB table found on the Fed page")
-    return sorted(out)
+def fed_iorb_xml():
+    """Daily IORB history (series RESBM_N.D) from the Fed Board's policy-rates download.
+    The Fed plans to retire this download in 2027; fed_iorb_current() is the backup."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+    raw = get("https://www.federalreserve.gov/releases/prates/data/FRB_PRATES_xml.zip").content
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        root = ET.fromstring(z.read("PRATES_data.xml"))
+    for series in root.iter():
+        if series.tag.endswith("Series") and series.get("SERIES_NAME") == "RESBM_N.D":
+            out = [(day(o.get("TIME_PERIOD")), float(o.get("OBS_VALUE")))
+                   for o in series if o.tag.endswith("Obs") and o.get("OBS_VALUE") not in (None, "")]
+            out = [(d, v) for d, v in out if d >= START - dt.timedelta(days=60)]
+            if out:
+                return out
+    raise ValueError("IORB series RESBM_N.D not found in the Fed download")
+
+
+def fed_iorb_current():
+    """The current IORB and its effective date, from the file the Fed's IORB page reads."""
+    js = get("https://www.federalreserve.gov/monetarypolicy/prates/PRATES.json").json()
+    eff = dt.datetime.strptime(js["EffectiveDate"], "%m/%d/%Y").date()
+    return [(eff, float(js["Value"]))]
 
 
 def iorb_series(effr, errors):
-    """(IORB by date, note). Tries FRED, then the Fed's IORB page; whatever works is saved.
-    If both fail: the saved history, carried forward (IORB only moves at FOMC meetings);
+    """(IORB by date, note). Tries the Fed's daily IORB download, then its current-rate file,
+    then FRED; whatever works is merged into the saved history.
+    If all fail: the saved history, carried forward (IORB only moves at FOMC meetings);
     with nothing saved: the top of the fed funds target range (from the NY Fed's EFFR data)
     less 10bp, which is how the Fed has set IORB since Dec 2024."""
     errs = []
-    for label, fn in (("FRED", lambda: fred_series("IORB")), ("Fed page", fed_iorb_page)):
-        for _ in range(1):
-            try:
-                hist = fn()
-                try:
-                    cached = {d.isoformat(): v for d, v in load_iorb_cache()}
-                except Exception:  # noqa: BLE001
-                    cached = {}
-                cached.update({d.isoformat(): v for d, v in hist})
-                IORB_CACHE.write_text(json.dumps(dict(sorted(cached.items()))))
-                return sorted((day(k), v) for k, v in cached.items()), None
-            except Exception as e:  # noqa: BLE001
-                errs.append(f"IORB {label}: {e}")
+    for label, fn in (("Fed download", fed_iorb_xml), ("Fed current rate", fed_iorb_current),
+                      ("FRED", lambda: fred_series("IORB"))):
+        try:
+            hist = fn()
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"IORB {label}: {e}")
+            continue
+        try:
+            cached = {d.isoformat(): v for d, v in load_iorb_cache()}
+        except Exception:  # noqa: BLE001
+            cached = {}
+        cached.update({d.isoformat(): v for d, v in hist})
+        cutoff = (START - dt.timedelta(days=60)).isoformat()  # keep the saved file small
+        cached = {k: v for k, v in sorted(cached.items()) if k >= cutoff}
+        IORB_CACHE.write_text(json.dumps(cached))
+        if errs:
+            errors += errs
+        return sorted((day(k), v) for k, v in cached.items()), None
     errors += errs
     print("  " + "\n  ".join(errs), file=sys.stderr)
     try:
