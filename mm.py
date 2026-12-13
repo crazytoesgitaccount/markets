@@ -34,7 +34,8 @@ SWAP_NAMES = {  # standing swap lines first, in this order
 
 def get(url, **params):
     r = requests.get(url, params=params, headers=UA, timeout=30)
-    r.raise_for_status()
+    if not r.ok:  # include the server's explanation, so the Action log shows why
+        raise ValueError(f"HTTP {r.status_code} for {r.url}: {r.text[:300]!r}")
     return r
 
 
@@ -84,15 +85,33 @@ def fred_bills():
 # ---------- repo / reverse repo ----------
 def nyfed_ops(kind):
     """Daily total accepted ($bn) for 'repo' (standing repo) or 'reverserepo' (ON RRP).
-    SRF runs a morning and an afternoon operation, so amounts are summed per day."""
-    js = get(f"{NYFED}/rp/{kind}/all/results/search.json",
-             startDate=START.isoformat(), endDate=TODAY.isoformat()).json()
-    total = defaultdict(float)
+    SRF runs a morning and an afternoon operation, so amounts are summed per day.
+    Tries several forms of the NY Fed repo API, as the date-range search was refused."""
+    op_type = "Repo" if kind == "repo" else "Reverse Repo"
+    attempts = [
+        (f"{NYFED}/rp/{kind}/all/results/last/300.json", {}),
+        (f"{NYFED}/rp/results/search.json",
+         {"startDate": START.isoformat(), "endDate": TODAY.isoformat(), "operationTypes": op_type}),
+        (f"{NYFED}/rp/{kind}/all/results/search.json",
+         {"startDate": (TODAY - dt.timedelta(days=90)).isoformat(), "endDate": TODAY.isoformat()}),
+    ]
+    errs = []
+    for url, params in attempts:
+        try:
+            js = get(url, **params).json()
+            break
+        except Exception as e:  # noqa: BLE001
+            errs.append(str(e))
+    else:
+        raise ValueError(" | ".join(errs))
     body = next(v for v in js.values() if isinstance(v, dict) and "operations" in v)
+    total = defaultdict(float)
     for op in body["operations"]:
-        if op.get("totalAmtAccepted") is None:  # announced but not yet run
-            continue
+        if op.get("operationType", op_type) != op_type or op.get("totalAmtAccepted") is None:
+            continue  # other operation types, or announced but not yet run
         total[day(op["operationDate"])] += float(op["totalAmtAccepted"]) / 1e9
+    if not total:
+        raise ValueError("no operations in response")
     return sorted(total.items())
 
 
