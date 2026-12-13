@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef5f1);--mute:light-dark(#5b625e,#9db0a6);--line:light-dark(#e6e9e7,#16301f);--band:light-dark(#00a86b,#00a86b);--up:light-dark(#007a4d,#3fd99a);--dn:light-dark(#c2183c,#ff8aa5);--grp:light-dark(#ffd6e0,#2a1520)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef5f1);--mute:light-dark(#5b625e,#9db0a6);--line:light-dark(#e6e9e7,#16301f);--band:light-dark(#00a86b,#00a86b);--up:light-dark(#007a4d,#3fd99a);--dn:light-dark(#c2183c,#ff8aa5);--grp:light-dark(#ffd6e0,#2a1520);--tint:light-dark(#e3f5ec,#0d2a1c)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 header{background:var(--band);color:#04140d;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;align-items:end;gap:12px}
@@ -36,6 +36,7 @@ thead th{position:sticky;top:0;background:var(--bg);font-size:13px;font-weight:6
 td{border-bottom:1px solid var(--line)}
 td.n{font-weight:600}
 td.l{font-weight:800}
+tr.t2 td{background:var(--tint)}
 tr.g td{background:var(--grp);font-weight:800;font-size:13px;padding-top:6px;padding-bottom:6px;border:0}
 .up{color:var(--up)}.dn{color:var(--dn)}.na{color:var(--mute)}
 .foot{padding:14px 16px;color:var(--mute);font-size:13px}
@@ -74,7 +75,7 @@ tr.g td{background:var(--grp);font-weight:800;font-size:13px;padding-top:6px;pad
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VIEWS = {
-  markets: {file: 'data.json', title: 'Markets', col: 'Market', units: {Rates: 'bp'}},
+  markets: {file: 'data.json', title: 'Markets', col: 'Market', units: {Rates: 'bp · 2Y shaded'}},
   money: {file: 'mm.json', title: 'Money markets', col: 'Rate or facility', dates: true,
           units: {'Overnight rates': '%, chg bp', 'Spread to IORB': 'bp', '25th percentile less IORB': 'bp', '75th percentile less IORB': 'bp', 'T-bills': '%, chg bp', 'Fed facilities': '$bn', 'Swap lines outstanding': '$m'}},
 };
@@ -96,8 +97,8 @@ function render(d) {
     if (r.group !== g) { g = r.group; const u = V.units[g]; html += `<tr class="g"><td colspan="5">${esc(g)}${u ? ' · ' + esc(u) : ''}</td></tr>`; }
     const name = esc(r.name) + (V.dates && r.date ? `<span class="dt">${esc(day(r.date))}</span>` : '');
     html += r.last == null
-      ? `<tr><td class="n">${name}</td><td class="na" colspan="4">unavailable</td></tr>`
-      : `<tr><td class="n">${name}</td><td class="l">${esc(num(r.last, r.dec).replace("-", "−"))}</td>${fmtChg(r.d1, r)}${fmtChg(r.w1, r)}${fmtChg(r.fomc, r)}</tr>`;
+      ? `<tr${view === 'markets' && /2Y$/.test(r.name) ? ' class="t2"' : ''}><td class="n">${name}</td><td class="na" colspan="4">unavailable</td></tr>`
+      : `<tr${view === 'markets' && /2Y$/.test(r.name) ? ' class="t2"' : ''}><td class="n">${name}</td><td class="l">${esc(num(r.last, r.dec).replace("-", "−"))}</td>${fmtChg(r.d1, r)}${fmtChg(r.w1, r)}${fmtChg(r.fomc, r)}</tr>`;
   }
   $('tb').innerHTML = html;
   $('note').textContent = d.note || '';
