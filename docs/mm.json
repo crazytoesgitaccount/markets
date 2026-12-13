@@ -1,0 +1,154 @@
+{
+ "updated": "2026-12-13T00:01:09+00:00",
+ "fomc": "2026-12-09",
+ "rows": [
+  {
+   "group": "Overnight rates",
+   "name": "SOFR",
+   "kind": "yield",
+   "dec": 2,
+   "last": 4.15,
+   "date": "2026-12-10",
+   "d1": 24.00000000000002,
+   "w1": 22.00000000000002,
+   "fomc": 24.00000000000002
+  },
+  {
+   "group": "Overnight rates",
+   "name": "TGCR",
+   "kind": "yield",
+   "dec": 2,
+   "last": 4.13,
+   "date": "2026-12-10",
+   "d1": 23.99999999999998,
+   "w1": 21.999999999999975,
+   "fomc": 23.99999999999998
+  },
+  {
+   "group": "Overnight rates",
+   "name": "EFFR",
+   "kind": "yield",
+   "dec": 2,
+   "last": 4.14,
+   "date": "2026-12-10",
+   "d1": 24.999999999999957,
+   "w1": 24.999999999999957,
+   "fomc": 24.999999999999957
+  },
+  {
+   "group": "T-bills",
+   "name": "1M bill",
+   "kind": "yield",
+   "dec": 2,
+   "last": 4.29,
+   "date": "2026-12-11",
+   "d1": 0.0,
+   "w1": 0.9999999999999787,
+   "fomc": 0.0
+  },
+  {
+   "group": "T-bills",
+   "name": "3M bill",
+   "kind": "yield",
+   "dec": 2,
+   "last": 4.37,
+   "date": "2026-12-11",
+   "d1": 0.9999999999999787,
+   "w1": 3.000000000000025,
+   "fomc": 0.0
+  },
+  {
+   "group": "T-bills",
+   "name": "6M bill",
+   "kind": "yield",
+   "dec": 2,
+   "last": 4.55,
+   "date": "2026-12-11",
+   "d1": 0.9999999999999787,
+   "w1": 4.0000000000000036,
+   "fomc": 0.9999999999999787
+  },
+  {
+   "group": "Fed facilities",
+   "name": "Standing repo",
+   "kind": "amount",
+   "dec": 1
+  },
+  {
+   "group": "Fed facilities",
+   "name": "Reverse repo",
+   "kind": "amount",
+   "dec": 1
+  },
+  {
+   "group": "Swap lines outstanding",
+   "name": "ECB",
+   "kind": "amount",
+   "dec": 0,
+   "last": 113.0,
+   "date": "2026-12-11",
+   "d1": 0.0,
+   "w1": 6.0,
+   "fomc": 6.0
+  },
+  {
+   "group": "Swap lines outstanding",
+   "name": "BoJ",
+   "kind": "amount",
+   "dec": 0,
+   "last": 1.0,
+   "date": "2026-12-11",
+   "d1": 0.0,
+   "w1": -3.0,
+   "fomc": -3.0
+  },
+  {
+   "group": "Swap lines outstanding",
+   "name": "BoE",
+   "kind": "amount",
+   "dec": 0,
+   "last": 0.0,
+   "date": "2026-12-11",
+   "d1": 0.0,
+   "w1": -10.0,
+   "fomc": -10.0
+  },
+  {
+   "group": "Swap lines outstanding",
+   "name": "SNB",
+   "kind": "amount",
+   "dec": 0,
+   "last": 0.0,
+   "date": "2026-12-11",
+   "d1": 0.0,
+   "w1": 0.0,
+   "fomc": 0.0
+  },
+  {
+   "group": "Swap lines outstanding",
+   "name": "BoC",
+   "kind": "amount",
+   "dec": 0,
+   "last": 0.0,
+   "date": "2026-12-11",
+   "d1": 0.0,
+   "w1": 0.0,
+   "fomc": 0.0
+  },
+  {
+   "group": "Swap lines outstanding",
+   "name": "Total",
+   "kind": "amount",
+   "dec": 0,
+   "last": 114.0,
+   "date": "2026-12-11",
+   "d1": 0.0,
+   "w1": -7.0,
+   "fomc": -7.0
+  }
+ ],
+ "errors": [
+  "Standing repo: 400 Client Error: Bad Request for url: https://markets.newyorkfed.org/api/rp/repo/all/results/search.json?startDate=2026-05-27&endDate=2026-12-13",
+  "ON RRP: 400 Client Error: Bad Request for url: https://markets.newyorkfed.org/api/rp/reverserepo/all/results/search.json?startDate=2026-05-27&endDate=2026-12-13"
+ ]
+}
