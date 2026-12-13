@@ -4,6 +4,7 @@ Sources (official, no key needed):
   * NY Fed Markets API: SOFR, TGCR, EFFR, standing repo (SRF) and overnight reverse repo
     (ON RRP) operation results, and central bank liquidity swap operations.
   * US Treasury daily par yield curve: 1M, 3M, 6M bills (FRED as a fallback).
+  * FRED (St. Louis Fed): IORB, for the rate-minus-IORB spreads.
 
 Rates change in basis points; facility and swap-line usage change in dollars.
 Each row carries its own value date, since sources publish at different times.
@@ -45,9 +46,31 @@ def day(s):
 
 # ---------- reference rates ----------
 def nyfed_rate(path):
+    """[(date, {'rate', 'p25', 'p75'})]: the fixing and its 25th/75th percentiles, in %."""
     js = get(f"{NYFED}/rates/{path}/search.json",
              startDate=START.isoformat(), endDate=TODAY.isoformat()).json()
-    return sorted((day(r["effectiveDate"]), float(r["percentRate"])) for r in js["refRates"])
+    num = lambda v: None if v in (None, "") else float(v)  # noqa: E731
+    return sorted((day(r["effectiveDate"]), {"rate": float(r["percentRate"]),
+                                             "p25": num(r.get("percentPercentile25")),
+                                             "p75": num(r.get("percentPercentile75"))})
+                  for r in js["refRates"])
+
+
+def fred_series(sid):
+    text = get("https://fred.stlouisfed.org/graph/fredgraph.csv", id=sid,
+               cosd=(START - dt.timedelta(days=30)).isoformat()).text
+    rows = list(csv.reader(io.StringIO(text)))[1:]
+    return [(day(d), float(v)) for d, v in rows if v not in (".", "")]
+
+
+def less_iorb(hist, iorb, field):
+    """Spread of one field of a rate series over IORB on the same date, in bp."""
+    out = []
+    for d, rec in hist:
+        i = close_on_or_before(iorb, d)
+        if rec.get(field) is not None and i is not None:
+            out.append((d, round((rec[field] - i) * 100, 2)))
+    return out
 
 
 # ---------- T-bills ----------
@@ -73,13 +96,7 @@ def treasury_bills():
 
 
 def fred_bills():
-    out = {}
-    for key, sid in (("1M", "DGS1MO"), ("3M", "DGS3MO"), ("6M", "DGS6MO")):
-        text = get("https://fred.stlouisfed.org/graph/fredgraph.csv", id=sid,
-                   cosd=START.isoformat()).text
-        rows = list(csv.reader(io.StringIO(text)))[1:]
-        out[key] = [(day(d), float(v)) for d, v in rows if v not in (".", "")]
-    return out
+    return {key: fred_series(sid) for key, sid in (("1M", "DGS1MO"), ("3M", "DGS3MO"), ("6M", "DGS6MO"))}
 
 
 # ---------- repo / reverse repo ----------
@@ -180,9 +197,17 @@ def main():
             print(f"  {label} failed: {e}", file=sys.stderr)
             return None
 
-    g = "Overnight rates"
-    for name, path in (("SOFR", "secured/sofr"), ("TGCR", "secured/tgcr"), ("EFFR", "unsecured/effr")):
-        rows.append(row(g, name, "yield", 2, attempt(name, nyfed_rate, path), fomc, True))
+    rates = {name: attempt(name, nyfed_rate, path) for name, path in
+             (("SOFR", "secured/sofr"), ("TGCR", "secured/tgcr"), ("EFFR", "unsecured/effr"))}
+    for name, hist in rates.items():
+        rows.append(row("Overnight rates", name, "yield", 2,
+                        hist and [(d, r["rate"]) for d, r in hist], fomc, True))
+    iorb = attempt("IORB (FRED)", fred_series, "IORB")
+    for g, field in (("Spread to IORB", "rate"), ("25th percentile less IORB", "p25"),
+                     ("75th percentile less IORB", "p75")):
+        for name, hist in rates.items():
+            rows.append(row(g, name, "amount", 0,
+                            hist and iorb and less_iorb(hist, iorb, field) or None, fomc, True))
 
     bills = attempt("T-bills (Treasury)", treasury_bills) or attempt("T-bills (FRED)", fred_bills) or {}
     for k in ("1M", "3M", "6M"):
