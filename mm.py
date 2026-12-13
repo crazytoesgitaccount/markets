@@ -41,7 +41,7 @@ def get(url, **params):
 
 
 def get_slow(url, **params):
-    r = requests.get(url, params=params, headers=UA, timeout=90)
+    r = requests.get(url, params=params, headers=UA, timeout=20)
     if not r.ok:
         raise ValueError(f"HTTP {r.status_code} for {r.url}: {r.text[:300]!r}")
     return r
@@ -102,7 +102,7 @@ def iorb_series(effr, errors):
     less 10bp, which is how the Fed has set IORB since Dec 2024."""
     errs = []
     for label, fn in (("FRED", lambda: fred_series("IORB")), ("Fed page", fed_iorb_page)):
-        for _ in range(2 if label == "FRED" else 1):
+        for _ in range(1):
             try:
                 hist = fn()
                 try:
