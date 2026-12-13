@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T00:23:50+00:00",
+ "updated": "2026-12-13T00:27:51+00:00",
  "fomc": "2026-12-09",
  "rows": [
   {
@@ -256,10 +256,6 @@
    "fomc": -7.0
   }
  ],
- "errors": [
-  "IORB FRED: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=90)",
-  "IORB FRED: HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=90)",
-  "IORB Fed page: no IORB table found on the Fed page"
- ],
- "note": "IORB is shown as the top of the fed funds target range less 10bp, because the direct IORB sources could not be reached."
+ "errors": [],
+ "note": null
 }
