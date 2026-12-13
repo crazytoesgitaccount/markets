@@ -40,6 +40,13 @@ def get(url, **params):
     return r
 
 
+def get_slow(url, **params):
+    r = requests.get(url, params=params, headers=UA, timeout=90)
+    if not r.ok:
+        raise ValueError(f"HTTP {r.status_code} for {r.url}: {r.text[:300]!r}")
+    return r
+
+
 def day(s):
     return dt.date.fromisoformat(s[:10])
 
@@ -57,10 +64,64 @@ def nyfed_rate(path):
 
 
 def fred_series(sid):
-    text = get("https://fred.stlouisfed.org/graph/fredgraph.csv", id=sid,
+    text = get_slow("https://fred.stlouisfed.org/graph/fredgraph.csv", id=sid,
                cosd=(START - dt.timedelta(days=30)).isoformat()).text
     rows = list(csv.reader(io.StringIO(text)))[1:]
     return [(day(d), float(v)) for d, v in rows if v not in (".", "")]
+
+
+IORB_CACHE = Path(__file__).with_name("docs").joinpath("iorb.json")
+
+
+def fed_iorb_page():
+    """IORB change history from the Fed Board's IORB page: [(effective date, rate)]."""
+    import re
+    html = get("https://www.federalreserve.gov/monetarypolicy/reserve-balances.htm").text
+    out = []
+    for tr in re.findall(r"<tr.*?</tr>", html, flags=re.S | re.I):
+        text = re.sub(r"<[^>]+>", " ", tr).replace("Sept.", "Sep.")
+        m = re.search(r"([A-Z][a-z]+\.? \d{1,2}, \d{4}).*?(\d{1,2}\.\d{2})", text, flags=re.S)
+        if m:
+            for fmt in ("%B %d, %Y", "%b. %d, %Y", "%b %d, %Y"):
+                try:
+                    out.append((dt.datetime.strptime(m.group(1), fmt).date(), float(m.group(2))))
+                    break
+                except ValueError:
+                    pass
+    out = [(d, v) for d, v in out if d >= dt.date(2021, 7, 29) and 0 <= v < 15]  # IORB began Jul 2021
+    if not out:
+        raise ValueError("no IORB table found on the Fed page")
+    return sorted(out)
+
+
+def iorb_series():
+    """IORB by date. FRED first (with retries), then the Fed's own page; whatever works is
+    saved, so a failed fetch falls back to the saved history carried forward."""
+    errs = []
+    for label, fn in (("FRED", lambda: fred_series("IORB")), ("Fed page", fed_iorb_page)):
+        for _ in range(2 if label == "FRED" else 1):
+            try:
+                hist = fn()
+                if hist:
+                    try:
+                        cached = {d.isoformat(): v for d, v in load_iorb_cache()}
+                    except Exception:  # noqa: BLE001
+                        cached = {}
+                    cached.update({d.isoformat(): v for d, v in hist})
+                    IORB_CACHE.write_text(json.dumps(dict(sorted(cached.items()))))
+                    return sorted((day(k), v) for k, v in cached.items())
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{label}: {e}")
+    hist = load_iorb_cache()
+    print("  IORB: live sources failed, using saved history: " + " | ".join(errs), file=sys.stderr)
+    return hist
+
+
+def load_iorb_cache():
+    data = json.loads(IORB_CACHE.read_text())
+    if not data:
+        raise ValueError("no saved IORB history")
+    return sorted((day(k), v) for k, v in data.items())
 
 
 def less_iorb(hist, iorb, field):
@@ -202,7 +263,7 @@ def main():
     for name, hist in rates.items():
         rows.append(row("Overnight rates", name, "yield", 2,
                         hist and [(d, r["rate"]) for d, r in hist], fomc, True))
-    iorb = attempt("IORB (FRED)", fred_series, "IORB")
+    iorb = attempt("IORB", iorb_series)
     for g, field in (("Spread to IORB", "rate"), ("25th percentile less IORB", "p25"),
                      ("75th percentile less IORB", "p75")):
         for name, hist in rates.items():
