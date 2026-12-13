@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T00:04:12+00:00",
+ "updated": "2026-12-13T00:12:07+00:00",
  "fomc": "2026-12-09",
  "rows": [
   {
@@ -34,6 +34,60 @@
    "d1": 24.999999999999957,
    "w1": 24.999999999999957,
    "fomc": 24.999999999999957
+  },
+  {
+   "group": "Spread to IORB",
+   "name": "SOFR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "Spread to IORB",
+   "name": "TGCR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "Spread to IORB",
+   "name": "EFFR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "25th percentile less IORB",
+   "name": "SOFR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "25th percentile less IORB",
+   "name": "TGCR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "25th percentile less IORB",
+   "name": "EFFR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "75th percentile less IORB",
+   "name": "SOFR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "75th percentile less IORB",
+   "name": "TGCR",
+   "kind": "amount",
+   "dec": 0
+  },
+  {
+   "group": "75th percentile less IORB",
+   "name": "EFFR",
+   "kind": "amount",
+   "dec": 0
   },
   {
    "group": "T-bills",
@@ -72,7 +126,7 @@
    "group": "Fed facilities",
    "name": "Standing repo",
    "kind": "amount",
-   "dec": 1,
+   "dec": 3,
    "last": 0.001,
    "date": "2026-12-11",
    "d1": -0.002,
@@ -83,7 +137,7 @@
    "group": "Fed facilities",
    "name": "Reverse repo",
    "kind": "amount",
-   "dec": 1,
+   "dec": 3,
    "last": 0.376,
    "date": "2026-12-11",
    "d1": -2.269,
@@ -157,5 +211,7 @@
    "fomc": -7.0
   }
  ],
- "errors": []
+ "errors": [
+  "IORB (FRED): HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=30)"
+ ]
 }
