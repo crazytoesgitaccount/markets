@@ -156,6 +156,8 @@ def row(group, name, kind, dec, hist, fomc, fomc_same_day=False):
     if not hist:
         return r
     last_day, last = hist[-1]
+    if kind == "amount" and dec == 1:  # $bn facilities: more decimals when usage is small
+        r["dec"] = 3 if abs(last) < 1 else 2 if abs(last) < 100 else 1
     # Overnight rates for the decision day were set before the 2pm announcement,
     # so for them the baseline is the decision day's own fixing.
     base = (close_on_or_before(hist, fomc) if fomc_same_day else close_before(hist, fomc))
