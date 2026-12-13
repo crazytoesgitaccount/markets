@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T00:12:07+00:00",
+ "updated": "2026-12-13T00:18:48+00:00",
  "fomc": "2026-12-09",
  "rows": [
   {
@@ -212,6 +212,6 @@
   }
  ],
  "errors": [
-  "IORB (FRED): HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=30)"
+  "IORB: [Errno 2] No such file or directory: '/home/runner/work/markets/markets/docs/iorb.json'"
  ]
 }
