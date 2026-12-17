@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T12:44:38+00:00",
+ "updated": "2026-12-17T13:43:58+00:00",
  "fomc": "2026-12-09",
  "rows": [
   {
@@ -7,22 +7,22 @@
    "name": "SOFR",
    "kind": "yield",
    "dec": 2,
-   "last": 4.2,
-   "date": "2026-12-15",
-   "d1": 6.00000000000005,
-   "w1": 29.000000000000004,
-   "fomc": 29.000000000000004
+   "last": 4.18,
+   "date": "2026-12-16",
+   "d1": -2.000000000000046,
+   "w1": 26.999999999999957,
+   "fomc": 26.999999999999957
   },
   {
    "group": "Overnight rates",
    "name": "TGCR",
    "kind": "yield",
    "dec": 2,
-   "last": 4.17,
-   "date": "2026-12-15",
-   "d1": 4.999999999999982,
-   "w1": 27.99999999999998,
-   "fomc": 27.99999999999998
+   "last": 4.15,
+   "date": "2026-12-16",
+   "d1": -1.9999999999999574,
+   "w1": 26.00000000000002,
+   "fomc": 26.00000000000002
   },
   {
    "group": "Overnight rates",
@@ -40,22 +40,22 @@
    "name": "SOFR",
    "kind": "amount",
    "dec": 0,
-   "last": 5.0,
-   "date": "2026-12-15",
-   "d1": 6.0,
-   "w1": 4.0,
-   "fomc": 4.0
+   "last": 3.0,
+   "date": "2026-12-16",
+   "d1": -2.0,
+   "w1": 2.0,
+   "fomc": 2.0
   },
   {
    "group": "Spread to IORB",
    "name": "TGCR",
    "kind": "amount",
    "dec": 0,
-   "last": 2.0,
-   "date": "2026-12-15",
-   "d1": 5.0,
-   "w1": 3.0,
-   "fomc": 3.0
+   "last": 0.0,
+   "date": "2026-12-16",
+   "d1": -2.0,
+   "w1": 1.0,
+   "fomc": 1.0
   },
   {
    "group": "Spread to IORB",
@@ -73,22 +73,22 @@
    "name": "SOFR",
    "kind": "amount",
    "dec": 0,
-   "last": 2.0,
-   "date": "2026-12-15",
-   "d1": 5.0,
-   "w1": 3.0,
-   "fomc": 3.0
+   "last": 0.0,
+   "date": "2026-12-16",
+   "d1": -2.0,
+   "w1": 1.0,
+   "fomc": 1.0
   },
   {
    "group": "25th percentile less IORB",
    "name": "TGCR",
    "kind": "amount",
    "dec": 0,
-   "last": 2.0,
-   "date": "2026-12-15",
-   "d1": 5.0,
-   "w1": 3.0,
-   "fomc": 3.0
+   "last": 0.0,
+   "date": "2026-12-16",
+   "d1": -2.0,
+   "w1": 1.0,
+   "fomc": 1.0
   },
   {
    "group": "25th percentile less IORB",
@@ -106,22 +106,22 @@
    "name": "SOFR",
    "kind": "amount",
    "dec": 0,
-   "last": 10.0,
-   "date": "2026-12-15",
-   "d1": 6.0,
-   "w1": 4.0,
-   "fomc": 4.0
+   "last": 8.0,
+   "date": "2026-12-16",
+   "d1": -2.0,
+   "w1": 2.0,
+   "fomc": 2.0
   },
   {
    "group": "75th percentile less IORB",
    "name": "TGCR",
    "kind": "amount",
    "dec": 0,
-   "last": 3.0,
-   "date": "2026-12-15",
-   "d1": 5.0,
-   "w1": 3.0,
-   "fomc": 3.0
+   "last": 1.0,
+   "date": "2026-12-16",
+   "d1": -2.0,
+   "w1": 1.0,
+   "fomc": 1.0
   },
   {
    "group": "75th percentile less IORB",
@@ -172,11 +172,11 @@
    "name": "Standing repo",
    "kind": "amount",
    "dec": 3,
-   "last": 0.001,
-   "date": "2026-12-16",
-   "d1": 0.001,
-   "w1": -0.008,
-   "fomc": -0.105
+   "last": 0.0,
+   "date": "2026-12-17",
+   "d1": -0.001,
+   "w1": -0.003,
+   "fomc": -0.106
   },
   {
    "group": "Fed facilities",
