@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T23:30:42+00:00",
+ "updated": "2027-01-01T00:17:51+00:00",
  "fomc": "2026-12-09",
  "rows": [
   {
@@ -138,34 +138,19 @@
    "group": "T-bills",
    "name": "1M bill",
    "kind": "yield",
-   "dec": 2,
-   "last": 4.37,
-   "date": "2026-12-31",
-   "d1": 4.0000000000000036,
-   "w1": 2.000000000000046,
-   "fomc": 8.000000000000007
+   "dec": 2
   },
   {
    "group": "T-bills",
    "name": "3M bill",
    "kind": "yield",
-   "dec": 2,
-   "last": 4.46,
-   "date": "2026-12-31",
-   "d1": 0.0,
-   "w1": 0.0,
-   "fomc": 8.999999999999986
+   "dec": 2
   },
   {
    "group": "T-bills",
    "name": "6M bill",
    "kind": "yield",
-   "dec": 2,
-   "last": 4.66,
-   "date": "2026-12-31",
-   "d1": 4.0000000000000036,
-   "w1": 0.0,
-   "fomc": 12.00000000000001
+   "dec": 2
   },
   {
    "group": "Fed facilities",
@@ -195,7 +180,7 @@
    "kind": "amount",
    "dec": 0,
    "last": 346.5,
-   "date": "2026-12-31",
+   "date": "2027-01-01",
    "d1": 0.0,
    "w1": 0.0,
    "fomc": 239.5
@@ -206,7 +191,7 @@
    "kind": "amount",
    "dec": 0,
    "last": 0.0,
-   "date": "2026-12-31",
+   "date": "2027-01-01",
    "d1": 0.0,
    "w1": 0.0,
    "fomc": -4.0
@@ -217,7 +202,7 @@
    "kind": "amount",
    "dec": 0,
    "last": 0.0,
-   "date": "2026-12-31",
+   "date": "2027-01-01",
    "d1": 0.0,
    "w1": 0.0,
    "fomc": -10.0
@@ -228,7 +213,7 @@
    "kind": "amount",
    "dec": 0,
    "last": 0.0,
-   "date": "2026-12-31",
+   "date": "2027-01-01",
    "d1": 0.0,
    "w1": 0.0,
    "fomc": 0.0
@@ -239,7 +224,7 @@
    "kind": "amount",
    "dec": 0,
    "last": 0.0,
-   "date": "2026-12-31",
+   "date": "2027-01-01",
    "d1": 0.0,
    "w1": 0.0,
    "fomc": 0.0
@@ -250,12 +235,15 @@
    "kind": "amount",
    "dec": 0,
    "last": 346.5,
-   "date": "2026-12-31",
+   "date": "2027-01-01",
    "d1": 0.0,
    "w1": 0.0,
    "fomc": 225.5
   }
  ],
- "errors": [],
+ "errors": [
+  "T-bills (Treasury): HTTP 404 for https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2027/all?type=daily_treasury_yield_curve&field_tdr_date_value=2027&page=&_format=csv: '<!doctype html><html lang=en-us><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><meta http-equiv=X-UA-Compatible content=\"IE=edge\"><title>404 Page not found | U.S. Department of the Treasury</title><meta name=description content=\"The Department of the Treas'",
+  "T-bills (FRED): HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=20)"
+ ],
  "note": null
 }
